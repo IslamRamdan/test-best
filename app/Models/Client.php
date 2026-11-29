@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Client extends Model
 {
@@ -55,5 +56,11 @@ class Client extends Model
     public function delegate(): BelongsTo
     {
         return $this->belongsTo(Delegate::class);
+    }
+    public function tests(): BelongsToMany
+    {
+        return $this->belongsToMany(Test::class, 'client_test')
+            ->withPivot(['code', 'evaluation', 'notes'])
+            ->withTimestamps();
     }
 }

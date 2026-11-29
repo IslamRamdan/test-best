@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>نظام طباعة بيانات الجواز المصري</title>
+    <title>عقد الوزارة</title>
     <style>
         :root {
             --primary: #1a73e8;

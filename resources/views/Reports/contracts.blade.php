@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>عقد عمل سائق حافلة</title>
+    <title>عقد البركة</title>
     <style>
         * {
             margin: 0;
@@ -593,6 +593,156 @@
                 <p class="clause bold">التوقيع:______________________</p>
             </div>
         </div>
+    </div>
+    <div class="page">
+        <div class="receipt">
+
+            <!-- الإيصال -->
+            <div class="receipt-main">
+                <div class="receipt-top">
+                    <span class="receipt-title">إيصال أمانة</span>
+                    <span><b>رقم</b> <span class="num-box"></span></span>
+                </div>
+
+                <div class="rline"><span>استلمت أنا :</span><span
+                        class="fill">{{ $client->name }}</span><span>بطاقة</span><span
+                        class="fill">{{ $client->national_id }}</span></div>
+                <div class="rline"><span>المقيم في :</span><span class="fill"></span></div>
+                <div class="rline"><span>من السيد /</span><span class="fill"></span></div>
+
+                <div class="rline">
+                    <span>مبلغ وقدره</span>
+                    <span class="fill"></span><span>جنيه</span>
+                    <span class="fill"></span><span>قرش</span>
+                    <span>فقط</span>
+                    <span class="amount-box"></span>
+                    <span>لا غير</span>
+                </div>
+
+                <div class="rline"><span>وذلك بصفة أمانة لتوصيله للسيد /</span><span class="fill"></span></div>
+
+                <p class="receipt-text">
+                    وفي حالة عدم تسليمه المبلغ أكون مبددًا وخائنًا للأمانة.<br>
+                    وهذا إقرار مني بالاستلام.
+                </p>
+
+                <div class="receipt-sign">
+                    <div>
+                        <div class="rline"><span>المستلم</span></div>
+                        <div class="rline"><span>الاسم :</span><span class="fill"></span></div>
+                        <div class="rline"><span>التوقيع :</span><span class="fill"></span></div>
+                    </div>
+                    <div>
+                        <div class="rline"><span>التاريخ :</span><span>&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;/</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- الكعب -->
+            <div class="receipt-stub">
+                <div class="stub-title">كعب الإيصال</div>
+                <div class="rline"><span>رقم الإيصال :</span><span class="fill"></span></div>
+                <div class="rline"><span>الاسم :</span><span class="fill"></span></div>
+                <div class="rline"><span>المبلغ :</span><span class="fill"></span></div>
+                <div class="rline"><span>التاريخ :</span><span>&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;/</span></div>
+            </div>
+
+        </div>
+        <style>
+            .receipt {
+                display: flex;
+                border: 2px solid #000;
+                color: #000;
+                font-size: 14px;
+                margin-top: 10mm;
+            }
+
+            .receipt-main {
+                flex: 1;
+                padding: 15px 20px;
+            }
+
+            .receipt-stub {
+                width: 60mm;
+                padding: 15px 12px;
+                border-right: 2px dashed #000;
+                /* خط القص بين الإيصال والكعب */
+            }
+
+            .receipt-title {
+                display: inline-block;
+                border: 2px solid #000;
+                border-radius: 20px;
+                padding: 4px 30px;
+                font-size: 20px;
+                font-weight: bold;
+            }
+
+            .receipt-top {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 20px;
+            }
+
+            .num-box {
+                display: inline-block;
+                width: 35mm;
+                height: 9mm;
+                border: 1px solid #000;
+                vertical-align: middle;
+            }
+
+            .rline {
+                display: flex;
+                align-items: flex-end;
+                gap: 8px;
+                margin: 16px 0;
+                font-weight: bold;
+            }
+
+            .rline .fill {
+                flex: 1;
+                border-bottom: 1px solid #000;
+                height: 18px;
+            }
+
+            .amount-box {
+                flex: 1;
+                height: 9mm;
+                background: #bbb;
+                border: 1px solid #000;
+                border-radius: 6px;
+            }
+
+            .receipt-text {
+                margin: 18px 0;
+                font-weight: bold;
+                line-height: 2;
+            }
+
+            .receipt-sign {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 25px;
+            }
+
+            .receipt-sign>div {
+                width: 48%;
+            }
+
+            .stub-title {
+                text-align: center;
+                font-weight: bold;
+                margin-bottom: 15px;
+            }
+
+            .printer-note {
+                font-size: 9px;
+                margin-top: 25px;
+                text-align: center;
+            }
+        </style>
     </div>
     <script>
         window.addEventListener('DOMContentLoaded', function() {

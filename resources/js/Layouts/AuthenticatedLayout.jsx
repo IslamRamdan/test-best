@@ -1,22 +1,25 @@
 import { useState } from "react";
 import { Link, usePage } from "@inertiajs/react";
+
 import {
     LayoutDashboard,
     Users,
     Building2,
-    FileSpreadsheet,
     LogOut,
     Menu,
     X,
     ChevronLeft,
-    UserCheck,
-    FileText,
+    Search,
+    ClipboardCheck,
+    Handshake,
 } from "lucide-react";
 
 export default function AuthenticatedLayout({ children }) {
     const user = usePage().props.auth.user;
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [isCollapsed, setIsCollapsed] = useState(false);
+
+    const { url } = usePage();
 
     // عناصر القائمة الجانبية
     const navItems = [
@@ -27,32 +30,39 @@ export default function AuthenticatedLayout({ children }) {
             active: route().current("dashboard"),
         },
         {
+            name: "بحث",
+            href: "/clients/search",
+            icon: Search,
+            active: url.startsWith("/clients/search"),
+        },
+        {
             name: "إدارة السائقين",
             href: "/clients",
             icon: Users,
-            active: false,
+            active:
+                url.startsWith("/clients") &&
+                !url.startsWith("/clients/search"),
             badge: "جديد",
         },
         {
             name: "إدارة الاختبارات",
             href: route("tests.index"),
-            icon: UserCheck,
-            active: false,
+            icon: ClipboardCheck,
+            active: route().current("tests.*"),
         },
         {
             name: "المناديب",
             href: route("delegates.index"),
-            icon: Building2,
-            active: false,
+            icon: Handshake,
+            active: route().current("delegates.*"),
         },
         {
             name: "بيانات المنشأة",
             href: "/company/dashboard",
             icon: Building2,
-            active: false,
+            active: url.startsWith("/company"),
         },
     ];
-
     return (
         <div className="min-h-screen bg-slate-50 font-sans" dir="rtl">
             {/* OVERLAY FOR MOBILE */}

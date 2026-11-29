@@ -859,4 +859,83 @@ class TestController extends Controller
             ], 500);
         }
     }
+    public function search(Request $request)
+    {
+        $raw    = trim((string) $request->query('search', ''));
+        $search = $this->normalizeDigits($raw);
+
+        $clients = $this->searchQuery($search)
+            ->with(['tests' => fn($q) => $q->orderByDesc('test_date')])
+            ->latest('id')
+            ->paginate(12)
+            ->withQueryString();
+
+        return Inertia::render('Clients/Search', [
+            'clients' => $clients,
+            'filters' => ['search' => $raw],
+        ]);
+    }
+
+    private function searchQuery(string $search)
+    {
+        $query = Client::query();
+
+        if ($search === '') {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $nameColumn = $query->getQuery()->getGrammar()->wrap('name');
+
+        return $query->where(function ($q) use ($search, $nameColumn) {
+            // الرقم القومي (أي جزء منه)
+            $q->where('national_id', 'like', '%' . $this->escapeLike($search) . '%');
+
+            // الاسم: كل كلمة لازم تكون موجودة بأي ترتيب (مع تجاهل أ/إ/آ و ى/ي و ة/ه)
+            $words = preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY);
+
+            $q->orWhere(function ($n) use ($words, $nameColumn) {
+                $normalized = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({$nameColumn},'أ','ا'),'إ','ا'),'آ','ا'),'ى','ي'),'ة','ه'),'ـ','')";
+
+                foreach ($words as $word) {
+                    $n->whereRaw(
+                        "{$normalized} LIKE ?",
+                        ['%' . $this->escapeLike($this->normalizeArabic($word)) . '%']
+                    );
+                }
+            });
+        });
+    }
+
+    private function escapeLike(string $value): string
+    {
+        return addcslashes($value, '%_\\');
+    }
+
+    private function normalizeDigits(string $value): string
+    {
+        return strtr($value, [
+            '٠' => '0',
+            '١' => '1',
+            '٢' => '2',
+            '٣' => '3',
+            '٤' => '4',
+            '٥' => '5',
+            '٦' => '6',
+            '٧' => '7',
+            '٨' => '8',
+            '٩' => '9',
+        ]);
+    }
+
+    private function normalizeArabic(string $value): string
+    {
+        return strtr($value, [
+            'أ' => 'ا',
+            'إ' => 'ا',
+            'آ' => 'ا',
+            'ى' => 'ي',
+            'ة' => 'ه',
+            'ـ' => '',
+        ]);
+    }
 }

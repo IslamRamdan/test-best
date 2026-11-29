@@ -19,6 +19,7 @@ Route::get('/', function () {
     ]);
 });
 
+
 Route::get('/dashboard', function () {
     $companyId = auth()->user()->company_id;
 
@@ -61,6 +62,7 @@ Route::middleware('auth')->group(function () {
 
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('/search', [TestController::class, 'search'])->name('clients.search');
     Route::resource('clients', ClientController::class);
 });
 
