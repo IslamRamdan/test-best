@@ -31,7 +31,7 @@ export default function AuthenticatedLayout({ children }) {
         },
         {
             name: "بحث",
-            href: "/clients/search",
+            href: "/search",
             icon: Search,
             active: url.startsWith("/clients/search"),
         },
