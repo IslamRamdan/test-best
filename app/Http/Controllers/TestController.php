@@ -345,7 +345,6 @@ class TestController extends Controller
                     . "📞 للاستفسار: 01288000245\n\n"
                     . "مع تحياتنا،";
                 $mss = 'العميل :' . $client->name . "(ناجح)";
-                $this->sendSms('01215758885', $mss);
             } elseif ($validated['evaluation'] === 'راسب') {
                 $message = "أهلاً بك يا {$client->name}،\n\n"
                     . "نشكرك على حضورك وتقديمك للاختبار، ونأسف لإبلاغك بعدم اجتياز الاختبار هذه المرة.\n"
@@ -393,10 +392,29 @@ class TestController extends Controller
 
     public function evaluations(Test $test)
     {
-        // جلب الاختبار مع كافة العملاء المسجلين فيه
-        $test->load(['clients' => function ($query) {
-            $query->select('clients.id', 'name', 'phone', 'national_id', 'job_title', 'license_grade', 'personal_photo', 'birth_date')
-                ->withPivot('code', 'evaluation', 'notes');
+        // منع فتح اختبار تابع لشركة تانية
+        abort_unless((int) $test->company_id === (int) auth()->user()->company_id, 403);
+
+        $test->load(['clients' => function ($query) use ($test) {
+            $query->select(
+                'clients.id',
+                'name',
+                'phone',
+                'national_id',
+                'job_title',
+                'license_grade',
+                'personal_photo',
+                'birth_date',
+                'national_id_front',
+                'national_id_back',
+                'license_photo'
+            )->with(['tests' => function ($q) use ($test) {
+                // كل الاختبارات الأخرى لنفس العميل داخل نفس الشركة
+                $q->select('tests.id', 'tests.name', 'tests.test_date', 'tests.location')
+                    ->where('tests.id', '!=', $test->id)
+                    ->where('tests.company_id', $test->company_id)
+                    ->orderByDesc('tests.test_date');
+            }]);
         }]);
 
         return Inertia::render('Tests/Evaluations', [
@@ -438,7 +456,6 @@ class TestController extends Controller
                         . "📞 للاستفسار: 01288000245\n\n"
                         . "مع تحياتنا،";
                     $mss = 'العميل :' . $client->name . "(ناجح)";
-                    $this->sendSms('01228815901', $mss);
                 } elseif ($validated['evaluation'] === 'راسب') {
                     $message = "أهلاً بك يا {$client->name}،\n\n"
                         . "نشكرك على حضورك وتقديمك للاختبار، ونأسف لإبلاغك بعدم اجتياز الاختبار هذه المرة.\n"

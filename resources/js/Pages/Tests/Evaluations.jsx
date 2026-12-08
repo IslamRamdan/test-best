@@ -2,55 +2,57 @@ import React, { useState, useEffect } from "react";
 import { Head, router, Link } from "@inertiajs/react";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 
-// صورة بديلة محلية (SVG مضمّن) بدون أي طلب خارجي
+// صورة بديلة محلية بدون أي طلب خارجي
 const FALLBACK_AVATAR =
     "data:image/svg+xml;utf8," +
     encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="192" viewBox="0 0 160 192">
-<rect width="160" height="192" fill="#e7e5e4"/>
-<circle cx="80" cy="74" r="28" fill="#a8a29e"/>
-<path d="M24 192c0-36 25-60 56-60s56 24 56 60z" fill="#a8a29e"/>
-</svg>`,
+        `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="192" viewBox="0 0 160 192"><rect width="160" height="192" fill="#e7e5e4"/><circle cx="80" cy="74" r="28" fill="#a8a29e"/><path d="M24 192c0-36 25-60 56-60s56 24 56 60z" fill="#a8a29e"/></svg>`,
     );
 
 const OPTIONS = [
     {
         value: "مقبول",
+        result: "ناجح",
         icon: "✓",
+        hex: "#059669",
+        dot: "bg-emerald-500",
+        badge: "bg-emerald-100 text-emerald-800",
         active: "bg-emerald-600 text-white border-emerald-600 shadow-sm",
         idle: "hover:border-emerald-400 hover:bg-emerald-50",
-        dot: "bg-emerald-500",
-        hex: "#059669",
     },
     {
         value: "احتياطي",
+        result: "احتياطي",
         icon: "◔",
+        hex: "#f59e0b",
+        dot: "bg-amber-500",
+        badge: "bg-amber-100 text-amber-800",
         active: "bg-amber-500 text-white border-amber-500 shadow-sm",
         idle: "hover:border-amber-400 hover:bg-amber-50",
-        dot: "bg-amber-500",
-        hex: "#f59e0b",
     },
     {
         value: "راسب",
+        result: "راسب",
         icon: "✕",
+        hex: "#e11d48",
+        dot: "bg-rose-500",
+        badge: "bg-rose-100 text-rose-800",
         active: "bg-rose-600 text-white border-rose-600 shadow-sm",
         idle: "hover:border-rose-400 hover:bg-rose-50",
-        dot: "bg-rose-500",
-        hex: "#e11d48",
     },
 ];
 
-const dotFor = (evaluation) =>
-    OPTIONS.find((o) => o.value === evaluation)?.dot || "bg-gray-300";
+const optionFor = (evaluation) => OPTIONS.find((o) => o.value === evaluation);
+const formatDate = (v) => (v ? String(v).split("T")[0] : "");
+const DARK = { backgroundColor: "#111827", color: "#ffffff" };
+const GREEN = { backgroundColor: "#059669", color: "#ffffff" };
 
 function Field({ label, value, strong }) {
     return (
         <div className="min-w-0">
             <dt className="text-xs text-gray-500">{label}</dt>
             <dd
-                className={`mt-0.5 truncate ${
-                    strong ? "font-bold text-gray-900" : "text-gray-700"
-                }`}
+                className={`mt-0.5 truncate ${strong ? "font-bold text-gray-900" : "text-gray-700"}`}
             >
                 {value || "غير محدد"}
             </dd>
@@ -58,7 +60,51 @@ function Field({ label, value, strong }) {
     );
 }
 
-const formatDate = (v) => (v ? String(v).split("T")[0] : "");
+// سجل اختبارات العميل الأخرى
+function TestHistory({ tests = [] }) {
+    return (
+        <div>
+            <h3 className="text-sm font-semibold text-gray-800 mb-2">
+                اختبارات العميل الأخرى ({tests.length})
+            </h3>
+            {tests.length === 0 ? (
+                <p className="text-sm text-gray-400">لا توجد اختبارات أخرى</p>
+            ) : (
+                <ul className="divide-y divide-gray-200 border border-gray-200 rounded-xl">
+                    {tests.map((t) => {
+                        const option = optionFor(t.pivot?.evaluation);
+                        return (
+                            <li key={t.id} className="px-4 py-3 text-sm">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="font-medium text-gray-900 truncate">
+                                            {t.name}
+                                        </p>
+                                        <p className="text-xs text-gray-500">
+                                            {formatDate(t.test_date) ||
+                                                "بدون تاريخ"}
+                                            {t.location && ` · ${t.location}`}
+                                        </p>
+                                    </div>
+                                    <span
+                                        className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold ${option?.badge || "bg-gray-100 text-gray-600"}`}
+                                    >
+                                        {option?.result || "لم يتم التقييم"}
+                                    </span>
+                                </div>
+                                {t.pivot?.notes && (
+                                    <p className="mt-2 text-xs text-gray-600 whitespace-pre-wrap">
+                                        ملاحظات: {t.pivot.notes}
+                                    </p>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </div>
+    );
+}
 
 function useIsDesktop() {
     const query = "(min-width: 1024px)";
@@ -79,27 +125,26 @@ export default function Evaluations({ test, clients }) {
     const [previewImage, setPreviewImage] = useState(null);
     const [saving, setSaving] = useState(false);
     const [lastSaved, setLastSaved] = useState(null);
+    const [pending, setPending] = useState(null); // { clientId, value }
     const isDesktop = useIsDesktop();
 
     // العملاء المقيَّمين مسبقاً يفتحون مقفولين
-    const [lockedMap, setLockedMap] = useState(() => {
-        const initial = {};
-        (clients || []).forEach((c) => {
-            initial[c.id] = !!c.pivot?.evaluation;
-        });
-        return initial;
-    });
-
-    const [clientData, setClientData] = useState(() => {
-        const initial = {};
-        (clients || []).forEach((c) => {
-            initial[c.id] = {
-                evaluation: c.pivot?.evaluation || "",
-                notes: c.pivot?.notes || "",
-            };
-        });
-        return initial;
-    });
+    const [lockedMap, setLockedMap] = useState(() =>
+        Object.fromEntries(
+            (clients || []).map((c) => [c.id, !!c.pivot?.evaluation]),
+        ),
+    );
+    const [clientData, setClientData] = useState(() =>
+        Object.fromEntries(
+            (clients || []).map((c) => [
+                c.id,
+                {
+                    evaluation: c.pivot?.evaluation || "",
+                    notes: c.pivot?.notes || "",
+                },
+            ]),
+        ),
+    );
 
     const total = clients?.length || 0;
 
@@ -117,7 +162,7 @@ export default function Evaluations({ test, clients }) {
         return () => window.removeEventListener("keydown", onKey);
     }, [total]);
 
-    if (!clients || total === 0) {
+    if (total === 0) {
         return (
             <div
                 className="min-h-screen grid place-items-center bg-gray-100 text-gray-500"
@@ -131,14 +176,10 @@ export default function Evaluations({ test, clients }) {
     const currentClient = clients[currentIndex];
     const currentData = clientData[currentClient.id];
     const isLocked = !!lockedMap[currentClient.id] && !!currentData.evaluation;
-    const selectedOption = OPTIONS.find(
-        (o) => o.value === currentData.evaluation,
-    );
-
+    const selectedOption = optionFor(currentData.evaluation);
     const avatarUrl = currentClient.personal_photo
         ? `/storage/${currentClient.personal_photo}`
         : FALLBACK_AVATAR;
-
     const evaluatedCount = Object.values(clientData).filter(
         (c) => c.evaluation,
     ).length;
@@ -167,36 +208,33 @@ export default function Evaluations({ test, clients }) {
         );
     };
 
-    const handleEvaluationChange = (value) => {
-        const updated = { ...currentData, evaluation: value };
+    const updateCurrent = (changes) => {
+        const updated = { ...currentData, ...changes };
         setClientData({ ...clientData, [currentClient.id]: updated });
-        saveEvaluation(currentClient.id, updated);
+        return updated;
     };
 
-    const handleFieldChange = (field, value) => {
-        setClientData({
-            ...clientData,
-            [currentClient.id]: { ...currentData, [field]: value },
-        });
+    const handleEvaluationChange = (value) => {
+        if (value === currentData.evaluation) return;
+        setPending({ clientId: currentClient.id, value });
     };
 
-    const handleBlur = () => saveEvaluation(currentClient.id, currentData);
+    const confirmEvaluation = () => {
+        const { clientId, value } = pending;
+        const updated = { ...clientData[clientId], evaluation: value };
+        setClientData((data) => ({ ...data, [clientId]: updated }));
+        saveEvaluation(clientId, updated);
+        setPending(null);
+    };
 
-    // حفظ وإغلاق التقييم
+    const setLocked = (value) =>
+        setLockedMap({ ...lockedMap, [currentClient.id]: value });
+
     const handleLock = () => {
         if (!currentData.evaluation) return;
-        setLockedMap({ ...lockedMap, [currentClient.id]: true });
+        setLocked(true);
         saveEvaluation(currentClient.id, currentData);
     };
-
-    // إعادة فتح التقييم للتعديل
-    const handleUnlock = () =>
-        setLockedMap({ ...lockedMap, [currentClient.id]: false });
-
-    const handleNext = () =>
-        currentIndex < total - 1 && setCurrentIndex(currentIndex + 1);
-    const handlePrevious = () =>
-        currentIndex > 0 && setCurrentIndex(currentIndex - 1);
 
     const documents = [
         {
@@ -212,7 +250,6 @@ export default function Evaluations({ test, clients }) {
             <div className="min-h-screen bg-gray-100 text-gray-800" dir="rtl">
                 <Head title={`تقييم: ${test.name}`} />
 
-                {/* الهيدر */}
                 <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-gray-200">
                     <div
                         className="px-4 md:px-8 py-3 flex items-center justify-between gap-4"
@@ -226,7 +263,6 @@ export default function Evaluations({ test, clients }) {
                                 {formatDate(test.test_date)} · {test.location}
                             </p>
                         </div>
-
                         <div className="hidden sm:flex flex-1 max-w-xs items-center gap-3">
                             <div className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden">
                                 <div
@@ -285,35 +321,17 @@ export default function Evaluations({ test, clients }) {
                                         key={c.id}
                                         type="button"
                                         onClick={() => setCurrentIndex(i)}
-                                        style={
-                                            isCurrent
-                                                ? {
-                                                      backgroundColor:
-                                                          "#111827",
-                                                      color: "#ffffff",
-                                                  }
-                                                : undefined
-                                        }
-                                        className={`flex shrink-0 items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-right whitespace-nowrap lg:whitespace-normal transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 ${
-                                            isCurrent
-                                                ? "bg-gray-900 text-white"
-                                                : "text-gray-700 hover:bg-gray-100"
-                                        }`}
+                                        style={isCurrent ? DARK : undefined}
+                                        className={`flex shrink-0 items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-right whitespace-nowrap lg:whitespace-normal transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 ${isCurrent ? "" : "text-gray-700 hover:bg-gray-100"}`}
                                     >
                                         <span
-                                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotFor(
-                                                clientData[c.id].evaluation,
-                                            )}`}
+                                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${optionFor(clientData[c.id].evaluation)?.dot || "bg-gray-300"}`}
                                         />
                                         <span className="truncate">
                                             {c.name}
                                         </span>
                                         <span
-                                            className={`ms-auto text-xs ${
-                                                isCurrent
-                                                    ? "text-gray-300"
-                                                    : "text-gray-400"
-                                            }`}
+                                            className={`ms-auto text-xs ${isCurrent ? "text-gray-300" : "text-gray-400"}`}
                                         >
                                             {i + 1}
                                         </span>
@@ -347,7 +365,6 @@ export default function Evaluations({ test, clients }) {
                         </div>
 
                         <div className="p-6 space-y-8">
-                            {/* الصورة + البيانات */}
                             <div
                                 className="gap-6"
                                 style={{ display: "flex", flexWrap: "wrap" }}
@@ -381,30 +398,22 @@ export default function Evaluations({ test, clients }) {
                                     <h2 className="text-2xl font-bold text-gray-900">
                                         {currentClient.name}
                                     </h2>
-
                                     <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 bg-stone-50/60 rounded-xl border border-stone-200/80 text-sm">
                                         <Field
                                             label="كود العميل"
                                             value={
                                                 currentClient.pivot?.code ||
-                                                currentClient.code ||
-                                                " غير محدد"
+                                                currentClient.code
                                             }
                                             strong
                                         />
                                         <Field
                                             label="الرقم القومي"
-                                            value={
-                                                currentClient.national_id ||
-                                                "غير محدد"
-                                            }
+                                            value={currentClient.national_id}
                                         />
                                         <Field
                                             label="الهاتف"
-                                            value={
-                                                currentClient.phone ||
-                                                "غير محدد"
-                                            }
+                                            value={currentClient.phone}
                                         />
                                         <Field
                                             label="تاريخ الميلاد"
@@ -414,10 +423,7 @@ export default function Evaluations({ test, clients }) {
                                         />
                                         <Field
                                             label="الوظيفة / درجة الرخصة"
-                                            value={`${
-                                                currentClient.job_title ||
-                                                "غير محدد"
-                                            } (${currentClient.license_grade || "-"})`}
+                                            value={`${currentClient.job_title || "غير محدد"} (${currentClient.license_grade || "-"})`}
                                         />
                                     </dl>
 
@@ -436,7 +442,7 @@ export default function Evaluations({ test, clients }) {
                                                                 `/storage/${d.path}`,
                                                             )
                                                         }
-                                                        className="inline-flex items-center gap-1.5 text-xs text-gray-700 bg-white hover:bg-gray-100 border border-gray-300 px-3 py-1.5 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900"
+                                                        className="inline-flex items-center gap-1.5 text-xs text-gray-700 bg-white hover:bg-gray-100 border border-gray-300 px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900"
                                                     >
                                                         📷 {d.label}
                                                     </button>
@@ -446,6 +452,8 @@ export default function Evaluations({ test, clients }) {
                                     )}
                                 </div>
                             </div>
+
+                            <TestHistory tests={currentClient.tests} />
 
                             <hr className="border-gray-200" />
 
@@ -472,8 +480,8 @@ export default function Evaluations({ test, clients }) {
                                         </div>
                                         <button
                                             type="button"
-                                            onClick={handleUnlock}
-                                            className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-700 bg-white hover:bg-gray-100 border border-gray-300 px-4 py-2 rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900"
+                                            onClick={() => setLocked(false)}
+                                            className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-700 bg-white hover:bg-gray-100 border border-gray-300 px-4 py-2 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900"
                                         >
                                             ✎ تعديل التقييم
                                         </button>
@@ -493,14 +501,13 @@ export default function Evaluations({ test, clients }) {
                                 </div>
                             ) : (
                                 <>
-                                    {/* التقييم */}
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-800 mb-3">
+                                        <p className="text-sm font-semibold text-gray-800 mb-3">
                                             التقييم{" "}
                                             <span className="text-rose-500">
                                                 *
                                             </span>
-                                        </label>
+                                        </p>
                                         <div className="grid grid-cols-3 gap-3">
                                             {OPTIONS.map((o) => {
                                                 const selected =
@@ -516,11 +523,7 @@ export default function Evaluations({ test, clients }) {
                                                                 o.value,
                                                             )
                                                         }
-                                                        className={`flex items-center justify-center gap-2 py-4 rounded-xl border text-base font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gray-900 ${
-                                                            selected
-                                                                ? o.active
-                                                                : `bg-white text-gray-700 border-gray-300 ${o.idle}`
-                                                        }`}
+                                                        className={`flex items-center justify-center gap-2 py-4 rounded-xl border text-base font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gray-900 ${selected ? o.active : `bg-white text-gray-700 border-gray-300 ${o.idle}`}`}
                                                     >
                                                         <span>{o.icon}</span>
                                                         {o.value}
@@ -530,7 +533,6 @@ export default function Evaluations({ test, clients }) {
                                         </div>
                                     </div>
 
-                                    {/* الملاحظات */}
                                     <div>
                                         <label
                                             htmlFor="notes"
@@ -543,12 +545,16 @@ export default function Evaluations({ test, clients }) {
                                             rows="3"
                                             value={currentData.notes}
                                             onChange={(e) =>
-                                                handleFieldChange(
-                                                    "notes",
-                                                    e.target.value,
+                                                updateCurrent({
+                                                    notes: e.target.value,
+                                                })
+                                            }
+                                            onBlur={() =>
+                                                saveEvaluation(
+                                                    currentClient.id,
+                                                    currentData,
                                                 )
                                             }
-                                            onBlur={handleBlur}
                                             placeholder="اكتب أي ملاحظات عن أداء العميل..."
                                             className="w-full rounded-xl border-gray-300 shadow-sm focus:border-gray-900 focus:ring-gray-900 placeholder:text-gray-400"
                                         />
@@ -558,11 +564,8 @@ export default function Evaluations({ test, clients }) {
                                         type="button"
                                         onClick={handleLock}
                                         disabled={!currentData.evaluation}
-                                        className="mx-auto block px-6 py-3 rounded-xl text-sm font-bold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed"
-                                        style={{
-                                            backgroundColor: "#059669",
-                                            color: "#ffffff",
-                                        }}
+                                        className="mx-auto block px-6 py-3 rounded-xl text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                                        style={GREEN}
                                     >
                                         حفظ التقييم وإغلاقه ✓
                                     </button>
@@ -574,9 +577,11 @@ export default function Evaluations({ test, clients }) {
                         <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-between items-center">
                             <button
                                 type="button"
-                                onClick={handlePrevious}
+                                onClick={() =>
+                                    setCurrentIndex(currentIndex - 1)
+                                }
                                 disabled={currentIndex === 0}
-                                className="px-5 py-2.5 rounded-xl text-sm font-medium border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed transition-colors"
+                                className="px-5 py-2.5 rounded-xl text-sm font-medium border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                             >
                                 السابق
                             </button>
@@ -589,23 +594,19 @@ export default function Evaluations({ test, clients }) {
                             {currentIndex === total - 1 ? (
                                 <Link
                                     href={route("tests.index")}
-                                    className="px-5 py-2.5 rounded-xl text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
-                                    style={{
-                                        backgroundColor: "#059669",
-                                        color: "#ffffff",
-                                    }}
+                                    className="px-5 py-2.5 rounded-xl text-sm font-medium"
+                                    style={GREEN}
                                 >
                                     إنهاء التقييم ✓
                                 </Link>
                             ) : (
                                 <button
                                     type="button"
-                                    onClick={handleNext}
-                                    style={{
-                                        backgroundColor: "#111827",
-                                        color: "#ffffff",
-                                    }}
-                                    className="px-5 py-2.5 rounded-xl text-sm font-medium bg-gray-900 text-white hover:bg-gray-700 transition-colors"
+                                    onClick={() =>
+                                        setCurrentIndex(currentIndex + 1)
+                                    }
+                                    style={DARK}
+                                    className="px-5 py-2.5 rounded-xl text-sm font-medium"
                                 >
                                     التالي ←
                                 </button>
@@ -613,6 +614,71 @@ export default function Evaluations({ test, clients }) {
                         </div>
                     </section>
                 </main>
+
+                {/* تأكيد التقييم */}
+                {pending && (
+                    <div
+                        className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+                        onClick={() => setPending(null)}
+                        onKeyDown={(e) => {
+                            e.stopPropagation(); // يمنع التنقل بالأسهم والـ popup مفتوح
+                            if (e.key === "Escape") setPending(null);
+                        }}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="confirm-title"
+                    >
+                        <div
+                            className="w-full max-w-sm bg-white rounded-2xl p-6 text-center shadow-2xl"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <h3
+                                id="confirm-title"
+                                className="text-lg font-bold text-gray-900"
+                            >
+                                هل أنت متأكد؟
+                            </h3>
+                            <p className="mt-2 text-sm text-gray-600">
+                                سيتم تقييم{" "}
+                                <b>
+                                    {
+                                        clients.find(
+                                            (c) => c.id === pending.clientId,
+                                        )?.name
+                                    }
+                                </b>{" "}
+                                بحالة
+                            </p>
+                            <span
+                                className="inline-block mt-3 px-4 py-1.5 rounded-full text-sm font-bold text-white"
+                                style={{
+                                    backgroundColor: optionFor(pending.value)
+                                        ?.hex,
+                                }}
+                            >
+                                {pending.value}
+                            </span>
+                            <div className="mt-6 flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setPending(null)}
+                                    autoFocus
+                                    className="flex-1 py-2.5 rounded-xl border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                                >
+                                    إلغاء
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={confirmEvaluation}
+                                    className="flex-1 py-2.5 rounded-xl text-sm font-bold"
+                                    style={DARK}
+                                >
+                                    تأكيد
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* معاينة الصور */}
                 {previewImage && (
