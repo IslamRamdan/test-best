@@ -53,7 +53,7 @@ const SCAN_ORDER = [
 */
 
 const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
-const GEMINI_MODEL = "gemini-3.1-flash-lite"; // راجع الاسم الدقيق من Google AI Studio
+const GEMINI_MODEL = "gemini-3.5-flash-lite"; // راجع الاسم الدقيق من Google AI Studio
 
 const LICENSE_GRADES = [
     "خاصة",
