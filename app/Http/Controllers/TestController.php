@@ -303,9 +303,9 @@ class TestController extends Controller
         // فهرس الرقم القومي
         $nidMap = [];
 
-        // فهرس مشترك: تاريخ الميلاد + الاسم (3 أسماء متتالية أو الاسم الكامل)
-        // التركيبة: "{$dob}|{$nameKey}"
-        $nameAndDobMap = [];
+        // فهرس الاسم (مربوط بكل السجلات التي تطابقه مع تاريخ ميلادها إن وجد)
+        // الشكل: $nameIndex[$nameKey][] = ['entry' => $entry, 'dob' => $dob, 'type' => 'trigram'|'full', 'label' => ...]
+        $nameIndex = [];
 
         foreach ($blacklists as $entry) {
             $nid = $cleanNationalId($entry->national_id);
@@ -314,21 +314,23 @@ class TestController extends Controller
             }
 
             $dob = $normalizeDate($entry->birth_date);
-            if ($dob !== null) {
-                $trigrams = Blacklist::extractThreeConsecutiveNames($entry->full_name);
+            $trigrams = Blacklist::extractThreeConsecutiveNames($entry->full_name);
 
+            if (count($trigrams) > 0) {
                 foreach ($trigrams as $trigram) {
-                    $nameAndDobMap["{$dob}|{$trigram}"][] = [
+                    $nameIndex[$trigram][] = [
                         'entry' => $entry,
-                        'match_label' => "اسم ثلاثي ({$trigram}) + تاريخ ميلاد ({$dob})",
+                        'dob'   => $dob,
+                        'label' => "اسم ثلاثي ({$trigram})",
                     ];
                 }
-
+            } else {
                 $normFull = Blacklist::normalizeArabic($entry->full_name);
-                if ($normFull !== '' && count($trigrams) === 0) {
-                    $nameAndDobMap["{$dob}|{$normFull}"][] = [
+                if ($normFull !== '') {
+                    $nameIndex[$normFull][] = [
                         'entry' => $entry,
-                        'match_label' => "اسم ({$entry->full_name}) + تاريخ ميلاد ({$dob})",
+                        'dob'   => $dob,
+                        'label' => "اسم مطابق ({$entry->full_name})",
                     ];
                 }
             }
@@ -348,7 +350,7 @@ class TestController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $clients->getCollection()->transform(function ($client) use ($nidMap, $nameAndDobMap, $normalizeDate, $cleanNationalId) {
+        $clients->getCollection()->transform(function ($client) use ($nidMap, $nameIndex, $normalizeDate, $cleanNationalId) {
             $client->personal_photo_url = $client->personal_photo
                 ? asset('storage/' . ltrim($client->personal_photo, '/'))
                 : null;
@@ -365,29 +367,33 @@ class TestController extends Controller
                 }
             }
 
-            // 2. مطابقة الاسم + تاريخ الميلاد معاً
+            // 2. مطابقة الاسم (مع تاريخ الميلاد إذا كان متوفراً في الطرفين، أو بالاسم لوحده إذا غاب تاريخ الميلاد)
             $clientDob = $normalizeDate($client->birth_date);
-            if ($clientDob !== null) {
-                $clientTrigrams = Blacklist::extractThreeConsecutiveNames($client->name);
+            $clientTrigrams = Blacklist::extractThreeConsecutiveNames($client->name);
 
-                foreach ($clientTrigrams as $trigram) {
-                    $key = "{$clientDob}|{$trigram}";
-                    if (isset($nameAndDobMap[$key])) {
-                        foreach ($nameAndDobMap[$key] as $hit) {
-                            $reasons[] = $hit['match_label'];
-                            $matchedBlacklistNames[] = $hit['entry']->full_name;
-                        }
-                    }
+            $searchKeys = count($clientTrigrams) > 0
+                ? $clientTrigrams
+                : array_filter([Blacklist::normalizeArabic($client->name)]);
+
+            foreach ($searchKeys as $key) {
+                if (!isset($nameIndex[$key])) {
+                    continue;
                 }
 
-                $clientNormFull = Blacklist::normalizeArabic($client->name);
-                if ($clientNormFull !== '' && count($clientTrigrams) === 0) {
-                    $key = "{$clientDob}|{$clientNormFull}";
-                    if (isset($nameAndDobMap[$key])) {
-                        foreach ($nameAndDobMap[$key] as $hit) {
-                            $reasons[] = $hit['match_label'];
-                            $matchedBlacklistNames[] = $hit['entry']->full_name;
+                foreach ($nameIndex[$key] as $candidate) {
+                    $entryDob = $candidate['dob'];
+
+                    // الحالة أ: تاريخ الميلاد موجود في العميل وفي القائمة السوداء -> لازم يتطابقوا معاً
+                    if ($clientDob !== null && $entryDob !== null) {
+                        if ($clientDob === $entryDob) {
+                            $reasons[] = "{$candidate['label']} + تاريخ ميلاد ({$clientDob})";
+                            $matchedBlacklistNames[] = $candidate['entry']->full_name;
                         }
+                    }
+                    // الحالة ب: تاريخ الميلاد غير موجود في أحدهما أو كليهما -> يكتفي بتطابق الاسم لوحده
+                    else {
+                        $reasons[] = $candidate['label'];
+                        $matchedBlacklistNames[] = $candidate['entry']->full_name;
                     }
                 }
             }
