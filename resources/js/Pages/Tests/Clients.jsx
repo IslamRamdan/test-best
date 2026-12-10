@@ -887,7 +887,7 @@ export default function Clients({
 
                                 <tbody className="divide-y divide-slate-100">
                                     {clients?.data?.length > 0 ? (
-                                        clients.data.map((client) => {
+                                        clients.data.map((client, index) => {
                                             const evaluation =
                                                 getEvaluationStyle(
                                                     client.pivot?.evaluation,
@@ -897,15 +897,40 @@ export default function Clients({
                                             const hasAge =
                                                 client.age !== null &&
                                                 client.age !== undefined;
+                                            const isSuspect = Boolean(
+                                                client.is_suspect,
+                                            );
+                                            const suspectReasons =
+                                                Array.isArray(
+                                                    client.suspect_reasons,
+                                                )
+                                                    ? client.suspect_reasons
+                                                    : [];
+                                            const matchedBlacklistNames =
+                                                Array.isArray(
+                                                    client.matched_blacklist_names,
+                                                )
+                                                    ? client.matched_blacklist_names
+                                                    : [];
 
                                             return (
                                                 <tr
-                                                    key={client.id}
-                                                    className="transition hover:bg-slate-50"
+                                                    key={`${client.id}-${client.pivot?.id ?? index}`}
+                                                    className={`transition ${
+                                                        isSuspect
+                                                            ? "border-r-4 border-r-amber-500 bg-amber-50/90 hover:bg-amber-100/80"
+                                                            : "hover:bg-slate-50"
+                                                    }`}
                                                 >
                                                     {/* Code */}
                                                     <td className="px-5 py-5">
-                                                        <span className="inline-flex min-w-[55px] items-center justify-center rounded-xl bg-brand-teal-light px-3 py-2 text-sm font-black text-brand-teal">
+                                                        <span
+                                                            className={`inline-flex min-w-[55px] items-center justify-center rounded-xl px-3 py-2 text-sm font-black ${
+                                                                isSuspect
+                                                                    ? "bg-amber-200/80 text-amber-950"
+                                                                    : "bg-brand-teal-light text-brand-teal"
+                                                            }`}
+                                                        >
                                                             {client.pivot
                                                                 ?.code || "-"}
                                                         </span>
@@ -914,7 +939,13 @@ export default function Clients({
                                                     {/* Client */}
                                                     <td className="px-5 py-5">
                                                         <div className="flex items-center gap-3">
-                                                            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl bg-slate-100">
+                                                            <div
+                                                                className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl ${
+                                                                    isSuspect
+                                                                        ? "bg-amber-100 ring-2 ring-amber-400"
+                                                                        : "bg-slate-100"
+                                                                }`}
+                                                            >
                                                                 {client.personal_photo_url ? (
                                                                     <img
                                                                         src={
@@ -933,36 +964,75 @@ export default function Clients({
                                                             </div>
 
                                                             <div className="min-w-0">
-                                                                <Link
-                                                                    href={route(
-                                                                        "clients.edit",
-                                                                        client.id,
+                                                                <div className="flex flex-wrap items-center gap-2">
+                                                                    <Link
+                                                                        href={route(
+                                                                            "clients.edit",
+                                                                            client.id,
+                                                                        )}
+                                                                        className="truncate text-sm font-black text-slate-800 transition hover:text-brand-teal hover:underline"
+                                                                    >
+                                                                        {
+                                                                            client.name
+                                                                        }
+                                                                    </Link>
+
+                                                                    {isSuspect && (
+                                                                        <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-400/90 px-2 py-0.5 text-[11px] font-black text-amber-950">
+                                                                            مشتبه
+                                                                            فيه
+                                                                        </span>
                                                                     )}
-                                                                    className="truncate text-sm font-black text-slate-800 hover:text-brand-teal hover:underline transition"
-                                                                >
-                                                                    {
-                                                                        client.name
-                                                                    }
-                                                                </Link>
+                                                                </div>
+
+                                                                {isSuspect && (
+                                                                    <div className="mt-1 space-y-0.5 text-[11px] font-bold text-amber-950">
+                                                                        {suspectReasons.length >
+                                                                            0 && (
+                                                                            <p>
+                                                                                سبب
+                                                                                الاشتباه:{" "}
+                                                                                {suspectReasons.join(
+                                                                                    " • ",
+                                                                                )}
+                                                                            </p>
+                                                                        )}
+                                                                        {matchedBlacklistNames.length >
+                                                                            0 && (
+                                                                            <p className="text-amber-800">
+                                                                                مطابق
+                                                                                مع:{" "}
+                                                                                {matchedBlacklistNames.join(
+                                                                                    " ، ",
+                                                                                )}
+                                                                            </p>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+
                                                                 <p className="mt-1 text-xs font-semibold text-slate-400">
                                                                     عميل #
                                                                     {client.id}
                                                                 </p>
-                                                                {client.passport_received && (
-                                                                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700">
-                                                                        <BookOpen className="h-3 w-3" />
-                                                                        تم
-                                                                        استلام
-                                                                        الجواز
-                                                                    </span>
-                                                                )}
-                                                                {client.contract_signed && (
-                                                                    <span className="mr-1 mt-1.5 inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[10px] font-black text-indigo-700">
-                                                                        <FileText className="h-3 w-3" />
-                                                                        تم إمضاء
-                                                                        العقد
-                                                                    </span>
-                                                                )}
+
+                                                                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                                                    {client.passport_received && (
+                                                                        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700">
+                                                                            <BookOpen className="h-3 w-3" />
+                                                                            تم
+                                                                            استلام
+                                                                            الجواز
+                                                                        </span>
+                                                                    )}
+                                                                    {client.contract_signed && (
+                                                                        <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[10px] font-black text-indigo-700">
+                                                                            <FileText className="h-3 w-3" />
+                                                                            تم
+                                                                            إمضاء
+                                                                            العقد
+                                                                        </span>
+                                                                    )}
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     </td>
