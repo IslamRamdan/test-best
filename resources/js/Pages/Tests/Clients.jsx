@@ -73,11 +73,11 @@ export default function Clients({
         const r = e.currentTarget.getBoundingClientRect();
 
         // الأساسي: تقييم + جواز + حذف = 3
-        // لو مقبول: + عقد الوزارة + عقد الشركة
+        // لو مقبول: + عقد الوزارة + عقد الشركة + إمضاء العقد = 3
         // لو مقبول و status مش true: + إرسال لسيستم العمليات
         const isAccepted = client.pivot?.evaluation === "مقبول";
         const itemsCount =
-            3 + (isAccepted ? 2 : 0) + (canSendToOperations(client) ? 1 : 0);
+            3 + (isAccepted ? 3 : 0) + (canSendToOperations(client) ? 1 : 0);
         const MENU_HEIGHT = itemsCount * ITEM_HEIGHT + 14;
         const openUp = window.innerHeight - r.bottom < MENU_HEIGHT + 12;
         setMenu({
@@ -174,6 +174,15 @@ export default function Clients({
     const closeSendModal = () => {
         if (isSending) return;
         setSendClient(null);
+    };
+
+    // تبديل حالة إمضاء العقد
+    const handleToggleContract = (clientId) => {
+        router.patch(
+            route("clients.toggle-contract", clientId),
+            {},
+            { preserveScroll: true },
+        );
     };
 
     // الروت بيرجع JSON (مش Inertia) فبنستخدم axios ونقرأ الرد مباشرة
@@ -947,6 +956,13 @@ export default function Clients({
                                                                         الجواز
                                                                     </span>
                                                                 )}
+                                                                {client.contract_signed && (
+                                                                    <span className="mr-1 mt-1.5 inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[10px] font-black text-indigo-700">
+                                                                        <FileText className="h-3 w-3" />
+                                                                        تم إمضاء
+                                                                        العقد
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </td>
@@ -1196,6 +1212,33 @@ export default function Clients({
                                     <Building2 className="h-4 w-4 text-indigo-600" />
                                     عقد الشركة
                                 </Link>
+
+                                {/* إمضاء العقد: متاح بس للعميل المقبول */}
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                        const c = menu.client;
+                                        setMenu(null);
+                                        handleToggleContract(c.id);
+                                    }}
+                                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-right text-sm font-bold transition ${
+                                        menu.client.contract_signed
+                                            ? "text-emerald-700 hover:bg-emerald-50"
+                                            : "text-amber-700 hover:bg-amber-50"
+                                    }`}
+                                >
+                                    <FileText
+                                        className={`h-4 w-4 ${
+                                            menu.client.contract_signed
+                                                ? "text-emerald-600"
+                                                : "text-amber-600"
+                                        }`}
+                                    />
+                                    {menu.client.contract_signed
+                                        ? "✓ تم إمضاء العقد (إلغاء)"
+                                        : "تأكيد إمضاء العقد"}
+                                </button>
                             </>
                         )}
 

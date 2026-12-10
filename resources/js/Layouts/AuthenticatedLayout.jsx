@@ -57,6 +57,12 @@ export default function AuthenticatedLayout({ children }) {
             active: route().current("delegates.*"),
         },
         {
+            name: "البلاك ليست",
+            href: "/blacklists",
+            icon: Building2,
+            active: url.startsWith("/blacklists"),
+        },
+        {
             name: "بيانات المنشأة",
             href: "/company/dashboard",
             icon: Building2,

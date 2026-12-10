@@ -31,12 +31,16 @@ class Client extends Model
         'passport_received',
         'passport_received_at',
         'passport_photo',
+        'contract_signed',
+        'contract_signed_at',
     ];
 
     protected $casts = [
         'birth_date' => 'date',
         'passport_received'    => 'boolean',
         'passport_received_at' => 'datetime',
+        'contract_signed'      => 'boolean',
+        'contract_signed_at'   => 'datetime',
     ];
 
     protected $appends = ['age'];

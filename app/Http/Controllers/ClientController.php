@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use App\Models\Test;
+use Illuminate\Http\RedirectResponse;
 
 class ClientController extends Controller
 {
@@ -334,5 +335,23 @@ class ClientController extends Controller
         return back()->with('success', $received
             ? 'تم تسجيل استلام الجواز بنجاح'
             : 'تم تحديث حالة الجواز');
+    }
+
+    /**
+     * تبديل سريع لحالة إمضاء العقد من الجدول مباشرة (Toggle)
+     */
+    public function toggleContractSigned(Client $client): RedirectResponse
+    {
+        $newState = !$client->contract_signed;
+
+        $client->update([
+            'contract_signed' => $newState,
+            'contract_signed_at' => $newState ? now() : null,
+        ]);
+
+        return back()->with(
+            'success',
+            $newState ? 'تم تأكيد إمضاء العقد للعميل' : 'تم إلغاء حالة إمضاء العقد'
+        );
     }
 }

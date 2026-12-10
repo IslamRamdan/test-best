@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BlacklistController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -64,6 +65,8 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth'])->group(function () {
     Route::get('/search', [TestController::class, 'search'])->name('clients.search');
     Route::resource('clients', ClientController::class);
+    Route::patch('/clients/{client}/toggle-contract', [ClientController::class, 'toggleContractSigned'])
+        ->name('clients.toggle-contract');
 });
 
 Route::middleware(['auth'])->group(function () {
@@ -127,6 +130,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::middleware(['auth'])->group(function () {
     Route::post('/clients/{client}/send-customer-data', [TestController::class, 'sendCustomerData'])
         ->name('clients.send-customer-data');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/blacklists', [BlacklistController::class, 'index'])->name('blacklists.index');
+    Route::post('/blacklists', [BlacklistController::class, 'store'])->name('blacklists.store');
+    Route::post('/blacklists/import', [BlacklistController::class, 'import'])->name('blacklists.import');
+    Route::get('/blacklists/template', [BlacklistController::class, 'downloadTemplate'])->name('blacklists.template');
+    Route::delete('/blacklists/{blacklist}', [BlacklistController::class, 'destroy'])->name('blacklists.destroy');
 });
 
 require __DIR__ . '/auth.php';
