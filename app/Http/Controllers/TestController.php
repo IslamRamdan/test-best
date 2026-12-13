@@ -300,12 +300,8 @@ class TestController extends Controller
 
         $blacklists = Blacklist::query()->get();
 
-        // فهرس الرقم القومي
-        $nidMap = [];
-
-        // فهرس الاسم (مربوط بكل السجلات التي تطابقه مع تاريخ ميلادها إن وجد)
-        // الشكل: $nameIndex[$nameKey][] = ['entry' => $entry, 'dob' => $dob, 'type' => 'trigram'|'full', 'label' => ...]
-        $nameIndex = [];
+        $nidMap = [];    // فهرس الرقم القومي
+        $nameIndex = []; // فهرس الاسم
 
         foreach ($blacklists as $entry) {
             $nid = $cleanNationalId($entry->national_id);
@@ -314,25 +310,13 @@ class TestController extends Controller
             }
 
             $dob = $normalizeDate($entry->birth_date);
-            $trigrams = Blacklist::extractThreeConsecutiveNames($entry->full_name);
 
-            if (count($trigrams) > 0) {
-                foreach ($trigrams as $trigram) {
-                    $nameIndex[$trigram][] = [
-                        'entry' => $entry,
-                        'dob'   => $dob,
-                        'label' => "اسم ثلاثي ({$trigram})",
-                    ];
-                }
-            } else {
-                $normFull = Blacklist::normalizeArabic($entry->full_name);
-                if ($normFull !== '') {
-                    $nameIndex[$normFull][] = [
-                        'entry' => $entry,
-                        'dob'   => $dob,
-                        'label' => "اسم مطابق ({$entry->full_name})",
-                    ];
-                }
+            foreach ($this->nameKeys($entry->full_name) as $key) {
+                $nameIndex[$key][] = [
+                    'entry' => $entry,
+                    'dob'   => $dob,
+                    'label' => "تطابق اسم ({$key})",
+                ];
             }
         }
 
@@ -340,7 +324,11 @@ class TestController extends Controller
             ->where('clients.company_id', $companyId)
             ->when($request->search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('clients.name', 'like', "%{$search}%")
+                    // البحث بالاسم مع تجاهل المسافات واختلاف الحروف
+                    $nameColumn = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(clients.name,'أ','ا'),'إ','ا'),'آ','ا'),'ى','ي'),'ة','ه'),'ـ',''),' ','')";
+                    $nameSearch = $this->normalizeArabic(str_replace(' ', '', $search));
+
+                    $q->whereRaw("{$nameColumn} LIKE ?", ['%' . $this->escapeLike($nameSearch) . '%'])
                         ->orWhere('clients.phone', 'like', "%{$search}%")
                         ->orWhere('clients.national_id', 'like', "%{$search}%")
                         ->orWhere('client_test.code', 'like', "%{$search}%");
@@ -367,34 +355,23 @@ class TestController extends Controller
                 }
             }
 
-            // 2. مطابقة الاسم (مع تاريخ الميلاد إذا كان متوفراً في الطرفين، أو بالاسم لوحده إذا غاب تاريخ الميلاد)
+            // 2. مطابقة الاسم
             $clientDob = $normalizeDate($client->birth_date);
-            $clientTrigrams = Blacklist::extractThreeConsecutiveNames($client->name);
 
-            $searchKeys = count($clientTrigrams) > 0
-                ? $clientTrigrams
-                : array_filter([Blacklist::normalizeArabic($client->name)]);
-
-            foreach ($searchKeys as $key) {
-                if (!isset($nameIndex[$key])) {
-                    continue;
-                }
-
-                foreach ($nameIndex[$key] as $candidate) {
+            foreach ($this->nameKeys($client->name) as $key) {
+                foreach ($nameIndex[$key] ?? [] as $candidate) {
                     $entryDob = $candidate['dob'];
 
-                    // الحالة أ: تاريخ الميلاد موجود في العميل وفي القائمة السوداء -> لازم يتطابقوا معاً
-                    if ($clientDob !== null && $entryDob !== null) {
-                        if ($clientDob === $entryDob) {
-                            $reasons[] = "{$candidate['label']} + تاريخ ميلاد ({$clientDob})";
-                            $matchedBlacklistNames[] = $candidate['entry']->full_name;
-                        }
+                    // التاريخ موجود في الطرفين ومختلف -> ليس نفس الشخص
+                    if ($clientDob !== null && $entryDob !== null && $clientDob !== $entryDob) {
+                        continue;
                     }
-                    // الحالة ب: تاريخ الميلاد غير موجود في أحدهما أو كليهما -> يكتفي بتطابق الاسم لوحده
-                    else {
-                        $reasons[] = $candidate['label'];
-                        $matchedBlacklistNames[] = $candidate['entry']->full_name;
-                    }
+
+                    $reasons[] = ($clientDob !== null && $entryDob !== null)
+                        ? "{$candidate['label']} + تاريخ ميلاد ({$clientDob})"
+                        : $candidate['label'];
+
+                    $matchedBlacklistNames[] = $candidate['entry']->full_name;
                 }
             }
 
@@ -414,6 +391,23 @@ class TestController extends Controller
             'filters' => $request->only(['search']),
         ]);
     }
+    public static function joinCompoundNames(string $name): string
+    {
+        // توحيد المسافات المتكررة
+        $name = trim(preg_replace('/\s+/u', ' ', $name));
+
+        // بادئات تلتصق بالكلمة التي بعدها: عبد الله، أبو بكر
+        $name = preg_replace('/(?<!\S)(عبد|[اأ]بو|[اأ]م) /u', '$1', $name);
+
+        // لواحق تلتصق بالكلمة التي قبلها: نور الدين، سيف الإسلام
+        return preg_replace(
+            '/ (الله|الدين|ال[اإ]سلام|النصر|النبي|الرسول|العابدين|الحق|اليزيد)(?!\S)/u',
+            '$1',
+            $name
+        );
+    }
+
+
     public function updateEvaluation(Request $request, Test $test, Client $client)
     {
         Log::info('1. UpdateEvaluation Hit:', [
@@ -1015,11 +1009,11 @@ class TestController extends Controller
             // الرقم القومي (أي جزء منه)
             $q->where('national_id', 'like', '%' . $this->escapeLike($search) . '%');
 
-            // الاسم: كل كلمة لازم تكون موجودة بأي ترتيب (مع تجاهل أ/إ/آ و ى/ي و ة/ه)
+            // الاسم: كل كلمة لازم تكون موجودة بأي ترتيب (مع تجاهل المسافات واختلاف الحروف)
             $words = preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY);
 
             $q->orWhere(function ($n) use ($words, $nameColumn) {
-                $normalized = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({$nameColumn},'أ','ا'),'إ','ا'),'آ','ا'),'ى','ي'),'ة','ه'),'ـ','')";
+                $normalized = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({$nameColumn},'أ','ا'),'إ','ا'),'آ','ا'),'ى','ي'),'ة','ه'),'ـ',''),' ','')";
 
                 foreach ($words as $word) {
                     $n->whereRaw(
@@ -1062,5 +1056,21 @@ class TestController extends Controller
             'ة' => 'ه',
             'ـ' => '',
         ]);
+    }
+    private function nameKeys(?string $name): array
+    {
+        // حذف التشكيل ثم توحيد الحروف ثم لصق الأسماء المركبة
+        $name = preg_replace('/[\x{064B}-\x{065F}\x{0670}]/u', '', (string) $name);
+        $name = self::joinCompoundNames($this->normalizeArabic($name));
+
+        $parts = preg_split('/\s+/u', $name, -1, PREG_SPLIT_NO_EMPTY);
+
+        // أقل من 3 أسماء -> لا توجد مطابقة بالاسم
+        if (count($parts) < 3) {
+            return [];
+        }
+
+        // أول 3 أسماء فقط
+        return [implode(' ', array_slice($parts, 0, 3))];
     }
 }
